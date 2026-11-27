@@ -746,7 +746,6 @@ body{-webkit-touch-callout:none}
       </div>
       <div class="tiles" id="tiles"></div>
       <div class="sheet-tip">숨긴 정보는 AI가 주변 배경으로 자연스럽게 지웠어요</div>
-      <button class="restart" id="restart">처음부터 다시 보기</button>
     </div>
   </section>
 
@@ -1111,7 +1110,7 @@ function initSheet(){const scr=$('#s-post'),H=scr.clientHeight; const capB=$('#p
  ph.addEventListener('contextmenu',e=>e.preventDefault());})();
 $('#btn-upload').onclick=()=>toast(`업로드 준비가 끝났어요 · 위험도 ${$('#up-risk').textContent} (프로토타입)`);
 $('#post-back').onclick=()=>{buildDeck(); go('cards');};
-$('#restart').onclick=()=>{if(sheetDragged)return; tab='show';$('#seg').classList.remove('hide');document.querySelectorAll('#seg button').forEach((x,i)=>x.classList.toggle('on',i===0)); typed=false; go('profile');};
+if($('#restart'))$('#restart').onclick=()=>{if(sheetDragged)return; tab='show';$('#seg').classList.remove('hide');document.querySelectorAll('#seg button').forEach((x,i)=>x.classList.toggle('on',i===0)); typed=false; go('profile');};
 window.addEventListener('resize',()=>{if(current==='post'){layoutMasks();initSheet();} if(current==='cards'){const el=topCard(); if(el) layoutFront(el,false);}});
 
 // ================= feed · inference dashboard · map =================
