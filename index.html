@@ -1616,7 +1616,7 @@ let S=null, ended=false, dirty=false;
 const scr=()=>{try{return current;}catch(e){return '';}};
 let lastK='',lastT=0;
 function log(type,detail){if(!S||ended)return; const now=Date.now(); const k=type+'|'+detail; if(k===lastK&&now-lastT<400)return; lastK=k; lastT=now;
- S.events.push({t:now,kst:kst(now),el:Math.round((now-S.start)/1000),screen:SCREEN_NAME[scr()]||scr(),type,detail:detail||''}); dirty=true;}
+ S.events.push({t:now,kst:kst(now),el:Math.round((now-S.start)/1000),screen:SCREEN_NAME[scr()]||scr(),type,detail:detail||''}); dirty=true; clearTimeout(log.t); log.t=setTimeout(()=>flush(),250);}
 function flush(force){if(!S||(!dirty&&!force))return; const d=store.load(); S.lastSave=Date.now(); S.lastSaveKST=kst(S.lastSave); d.sessions[S.id]=S; if(store.save(d)) dirty=false;}
 setInterval(()=>flush(),FLUSH_MS);
 addEventListener('pagehide',()=>flush(true));
@@ -1689,7 +1689,7 @@ const toCSV=list=>'﻿'+['참가자 코드,세션 시작(KST),시각(KST),경과
 const dur=s=>{const ms=(s.end||s.lastSave||s.start)-s.start; return Math.floor(ms/60000)+'분 '+Math.round(ms/1000)%60+'초';};
 function renderAdmin(){const d=store.load(); if(S&&!ended){flush(true);} const list=Object.values(d.sessions).sort((a,b)=>b.start-a.start);
  ad.innerHTML=`<div class="ad-wrap"><div class="ad-head"><h1>Lockstar 실험 기록</h1><div class="ad-btns"><button id="ad-csv" class="pri">전체 CSV</button><button id="ad-json">전체 JSON</button><button id="ad-copy">JSON 복사</button><button id="ad-re">새로고침</button><button id="ad-x">닫기</button></div></div>
- <p class="ad-note">이 기기 브라우저에 저장된 기록이에요 (세션 ${list.length}개). 기록은 1분마다, 그리고 화면을 10초 길게 눌러 종료할 때 저장돼요. 시각은 모두 한국 시간(KST)이에요.</p>
+ <p class="ad-note">이 기기 브라우저에 저장된 기록이에요 (세션 ${list.length}개). 기록은 누를 때마다 바로 저장되고, 1분마다 한 번 더 저장돼요. 이 화면은 5초마다 새로 고쳐져요. 시각은 모두 한국 시간(KST)이에요.</p>
  ${list.length?list.map((s,i)=>{const cnt={}; s.events.forEach(e=>cnt[e.type]=(cnt[e.type]||0)+1);
   return `<div class="ad-s" data-i="${i}"><div class="ad-sh"><b>${esc2(s.code)}</b><span class="ad-tag ${s.end?'':'open'}">${s.end?'종료':'진행 중 또는 중단'}</span>
   <div class="meta">${s.startKST} ~ ${s.endKST?s.endKST.slice(11):'(마지막 저장 '+(s.lastSaveKST||'').slice(11)+')'}, ${dur(s)}, 기록 ${s.events.length}개${s.endedBy?', 종료: '+(s.endedBy==='hold'?'10초 길게 누르기':esc2(s.endedBy)):''}</div></div>
@@ -1711,6 +1711,8 @@ function renderAdmin(){const d=store.load(); if(S&&!ended){flush(true);} const l
 function showAdmin(on){ad.classList.toggle('on',on); if(on){renderAdmin(); ov.classList.remove('on');} else if(!S) ov.classList.add('on');}
 const isAdmin=()=>/^#\/?admin$/.test(location.hash)||/\/admin\/?$/.test(location.pathname);
 addEventListener('hashchange',()=>showAdmin(isAdmin()));
+addEventListener('storage',e=>{if(e.key===LS_KEY&&ad.classList.contains('on'))renderAdmin();});
+setInterval(()=>{if(ad.classList.contains('on')&&!ad.querySelector('.ad-s.on'))renderAdmin();},5000);
 if(isAdmin()) showAdmin(true); else {ov.classList.add('on'); setTimeout(()=>codeIn.focus(),300);}
 window.__lockstarLog={log,flush,endSession};
 })();
