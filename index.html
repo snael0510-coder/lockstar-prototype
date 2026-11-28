@@ -1607,6 +1607,7 @@ const __bp2=buildPost; buildPost=function(){__bp2(); const ph=$('#photo'); ph.qu
 
 // ===================== study logging =====================
 (function(){
+const SERVER_URL='https://script.google.com/macros/s/AKfycbxp6rVPjHnU2wt3-FU9AA32e55UYL5-B8mieaGN_msYbs6HwfaV6unNWBNk7NMmtg0vJw/exec';
 const LS_KEY='lockstar_logs_v1', FLUSH_MS=60000, HOLD_MS=10000, HOLD_SHOW_MS=1500, HOLD_SLOP=30;
 const SCREEN_NAME={profile:'프로필',feed:'피드 보기',edit:'단서 다시 고르기',select:'사진 선택',caption:'캡션 작성',analyze:'단서 분석 중',cards:'단서 카드',post:'게시물 미리보기',dash:'추론 대시보드',chat:'AI 질문',map:'추론 지도'};
 const kst=ms=>new Date(ms).toLocaleString('sv-SE',{timeZone:'Asia/Seoul',hour12:false}).replace('T',' ');
@@ -1616,10 +1617,22 @@ let S=null, ended=false, dirty=false;
 const scr=()=>{try{return current;}catch(e){return '';}};
 let lastK='',lastT=0;
 function log(type,detail){if(!S||ended)return; const now=Date.now(); const k=type+'|'+detail; if(k===lastK&&now-lastT<400)return; lastK=k; lastT=now;
- S.events.push({t:now,kst:kst(now),el:Math.round((now-S.start)/1000),screen:SCREEN_NAME[scr()]||scr(),type,detail:detail||''}); dirty=true; clearTimeout(log.t); log.t=setTimeout(()=>flush(),250);}
+ S.events.push({seq:S.events.length+1,t:now,kst:kst(now),el:Math.round((now-S.start)/1000),screen:SCREEN_NAME[scr()]||scr(),type,detail:detail||''}); dirty=true; clearTimeout(log.t); log.t=setTimeout(()=>flush(),250); clearTimeout(log.s); log.s=setTimeout(()=>sync(),1500);}
 function flush(force){if(!S||(!dirty&&!force))return; const d=store.load(); S.lastSave=Date.now(); S.lastSaveKST=kst(S.lastSave); d.sessions[S.id]=S; if(store.save(d)) dirty=false;}
-setInterval(()=>flush(),FLUSH_MS);
-addEventListener('pagehide',()=>flush(true));
+// ---------- server sync (Google Sheet) ----------
+const hasServer=()=>/^https:\/\/script\.google(usercontent)?\.com\//.test(SERVER_URL);
+const payload=evs=>JSON.stringify({id:S.id,code:S.code,startKST:S.startKST,endKST:S.endKST,endedBy:S.endedBy,ua:S.ua,vw:S.vw,events:evs});
+let syncing=false;
+async function sync(){if(!S||!hasServer()||syncing)return; const pend=S.events.filter(e=>e.seq>(S.sentSeq||0)).slice(0,300); if(!pend.length&&!(S.end&&!S.endSent))return;
+ syncing=true; const body=payload(pend);
+ try{const r=await fetch(SERVER_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body,redirect:'follow'}); const j=await r.json();
+  if(j&&j.ok){S.sentSeq=Math.max(S.sentSeq||0,j.last||0); if(S.end)S.endSent=true; S.syncErr=null; dirty=true; flush();} else {S.syncErr=(j&&j.error)||'server';}}
+ catch(e){S.syncErr='network'; try{await fetch(SERVER_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body});}catch(_){}}
+ finally{syncing=false; if(S.events.some(e=>e.seq>(S.sentSeq||0))&&!S.syncErr) setTimeout(sync,500);}}
+setInterval(()=>{flush(); sync();},FLUSH_MS);
+setInterval(()=>{if(S&&S.syncErr)sync();},15000);
+addEventListener('online',()=>sync());
+addEventListener('pagehide',()=>{flush(true); if(S&&hasServer()){const pend=S.events.filter(e=>e.seq>(S.sentSeq||0)); if(pend.length) try{navigator.sendBeacon(SERVER_URL,new Blob([payload(pend)],{type:'text/plain;charset=utf-8'}));}catch(_){}}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){log('앱 나감','화면이 가려지거나 다른 앱으로 이동');flush(true);}else log('앱 돌아옴','');});
 
 // ---------- participant code ----------
@@ -1630,7 +1643,7 @@ const codeIn=ov.querySelector('#lg-code'), goBtn=ov.querySelector('#lg-go');
 codeIn.addEventListener('input',()=>{goBtn.disabled=!codeIn.value.trim(); ov.querySelector('#lg-err').textContent='';});
 codeIn.addEventListener('keydown',e=>{if(e.key==='Enter'&&!goBtn.disabled)goBtn.click();});
 goBtn.onclick=()=>{const code=codeIn.value.trim(); if(!code)return; const now=Date.now();
- S={id:code+'_'+now,code,start:now,startKST:kst(now),end:null,endKST:null,endedBy:null,ua:navigator.userAgent,vw:innerWidth+'x'+innerHeight,events:[]};
+ S={sentSeq:0,id:code+'_'+now,code,start:now,startKST:kst(now),end:null,endKST:null,endedBy:null,ua:navigator.userAgent,vw:innerWidth+'x'+innerHeight,events:[]};
  ov.classList.remove('on'); log('실험 시작','참가자 코드 '+code); log('화면 이동',SCREEN_NAME[scr()]||scr()); flush(true);};
 
 // ---------- end (10s long press) ----------
@@ -1640,9 +1653,10 @@ document.body.appendChild(endOv);
 endOv.querySelector('#lg-next').onclick=()=>{location.hash=''; location.reload();};
 endOv.querySelector('#lg-toadmin').onclick=()=>{location.hash='admin';};
 function endSession(by){if(!S||ended)return; log('실험 종료',by==='hold'?'화면 10초 길게 누르기':by); const now=Date.now();
- S.end=now; S.endKST=kst(now); S.endedBy=by; flush(true); ended=true;
+ S.end=now; S.endKST=kst(now); S.endedBy=by; flush(true); ended=true; sync();
  const m=Math.floor((now-S.start)/60000), s=Math.round((now-S.start)/1000)%60;
- endOv.querySelector('#lg-endsum').innerHTML=`참가자 <b>${esc2(S.code)}</b><br>${S.startKST} ~ ${S.endKST.slice(11)} (${m}분 ${s}초)<br>기록 ${S.events.length}개를 이 기기에 저장했어요.`;
+ endOv.querySelector('#lg-endsum').innerHTML=`참가자 <b>${esc2(S.code)}</b><br>${S.startKST} ~ ${S.endKST.slice(11)} (${m}분 ${s}초)<br>기록 ${S.events.length}개를 이 기기에 저장했어요.${hasServer()?'<br><span id="lg-sync">서버로 보내는 중...</span>':''}`;
+ if(hasServer()){const chk=()=>{const el=document.getElementById('lg-sync'); if(!el)return; if((S.sentSeq||0)>=S.events.length){el.textContent='구글 시트 전송 완료';} else {el.textContent=S.syncErr?'전송 재시도 중 (인터넷 확인)':'서버로 보내는 중...'; setTimeout(chk,1000);}}; setTimeout(chk,800);}
  endOv.classList.add('on');}
 const hold=document.createElement('div'); hold.className='lg-hold';
 hold.innerHTML=`<svg viewBox="0 0 132 132"><circle cx="66" cy="66" r="60" fill="none" stroke="rgba(255,255,255,.2)" stroke-width="6"/><circle id="lg-ring" cx="66" cy="66" r="60" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-dasharray="377" stroke-dashoffset="377"/></svg><b id="lg-sec">10</b><small>길게 누르면 종료</small>`;
@@ -1686,21 +1700,32 @@ const ad=document.createElement('div'); ad.id='lg-admin'; document.body.appendCh
 const dl=(name,text,type)=>{const b=new Blob([text],{type}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);};
 const csvCell=v=>{v=String(v??''); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
 const toCSV=list=>'﻿'+['참가자 코드,세션 시작(KST),시각(KST),경과(초),화면,종류,내용'].concat(list.flatMap(s=>s.events.map(e=>[s.code,s.startKST,e.kst,e.el,e.screen,e.type,e.detail].map(csvCell).join(',')))).join('\n');
-const dur=s=>{const ms=(s.end||s.lastSave||s.start)-s.start; return Math.floor(ms/60000)+'분 '+Math.round(ms/1000)%60+'초';};
-function renderAdmin(){const d=store.load(); if(S&&!ended){flush(true);} const list=Object.values(d.sessions).sort((a,b)=>b.start-a.start);
+const kms=x=>x?Date.parse(String(x).replace(' ','T')+'+09:00'):0;
+const dur=s=>{const st=s.start||kms(s.startKST); const ms=(s.end||kms(s.endKST)||s.lastSave||kms(s.lastSaveKST)||st)-st; return Math.max(0,Math.floor(ms/60000))+'분 '+Math.max(0,Math.round(ms/1000)%60)+'초';};
+let adMode=null, adSrv=null, adErr='';
+const AK='lockstar_admin_key'; const getKey=()=>{try{return localStorage.getItem(AK)||'';}catch(_){return '';}};
+async function loadSrv(){adErr=''; const k=getKey(); if(!k){adErr='key';return;} try{const r=await fetch(SERVER_URL+'?key='+encodeURIComponent(k)); const j=await r.json(); if(j.ok) adSrv=j.sessions; else adErr=j.error==='key'?'key':(j.error||'server');}catch(e){adErr='network';}}
+function renderAdmin(){if(adMode===null) adMode=hasServer()?'server':'local'; const d=store.load(); if(S&&!ended){flush(true);}
+ const list=adMode==='server'?(adSrv||[]).slice().sort((a,b)=>String(b.startKST).localeCompare(String(a.startKST))):Object.values(d.sessions).sort((a,b)=>b.start-a.start);
+ const tabs=hasServer()?`<div class="ad-btns" style="margin:0 0 10px"><button id="ad-m-s" class="${adMode==='server'?'pri':''}">모든 기기 (구글 시트)</button><button id="ad-m-l" class="${adMode==='local'?'pri':''}">이 기기</button></div>`:'';
+ const keybox=adMode==='server'&&adErr==='key'?`<div class="ad-kb" style="padding:14px;background:#fff;border:1px solid #E4E6EA;border-radius:14px;margin-bottom:10px"><b>기록 비밀번호</b><p class="ad-note" style="margin:6px 0">${getKey()?'비밀번호가 맞지 않아요. ':''}Apps Script의 ADMIN_KEY 값을 입력해 주세요.</p><div class="ad-btns"><input id="ad-key" type="password" style="font:inherit;padding:8px 10px;border:1px solid #D5D8DE;border-radius:10px;flex:1;min-width:160px"><button id="ad-key-go" class="pri">확인</button></div></div>`:'';
+ const errbox=adMode==='server'&&adErr&&adErr!=='key'?`<p class="ad-note" style="color:#D92D20">구글 시트를 불러오지 못했어요 (${esc2(adErr)}). 인터넷 연결을 확인해 주세요.</p>`:'';
+ const loading=adMode==='server'&&!adSrv&&!adErr;
  ad.innerHTML=`<div class="ad-wrap"><div class="ad-head"><h1>Lockstar 실험 기록</h1><div class="ad-btns"><button id="ad-csv" class="pri">전체 CSV</button><button id="ad-json">전체 JSON</button><button id="ad-copy">JSON 복사</button><button id="ad-re">새로고침</button><button id="ad-x">닫기</button></div></div>
- <p class="ad-note">이 기기 브라우저에 저장된 기록이에요 (세션 ${list.length}개). 기록은 누를 때마다 바로 저장되고, 1분마다 한 번 더 저장돼요. 이 화면은 5초마다 새로 고쳐져요. 시각은 모두 한국 시간(KST)이에요.</p>
- ${list.length?list.map((s,i)=>{const cnt={}; s.events.forEach(e=>cnt[e.type]=(cnt[e.type]||0)+1);
-  return `<div class="ad-s" data-i="${i}"><div class="ad-sh"><b>${esc2(s.code)}</b><span class="ad-tag ${s.end?'':'open'}">${s.end?'종료':'진행 중 또는 중단'}</span>
+ ${tabs}<p class="ad-note">${adMode==='server'?`모든 기기에서 구글 시트로 보낸 기록이에요 (세션 ${list.length}개).`:`이 기기 브라우저에 저장된 기록이에요 (세션 ${list.length}개).`} 기록은 누를 때마다 바로 저장되고, 1분마다 한 번 더 저장돼요. 이 화면은 자동으로 새로 고쳐져요. 시각은 모두 한국 시간(KST)이에요.</p>
+ ${keybox}${errbox}${loading?'<div class="ad-empty">불러오는 중...</div>':''}${loading||keybox?'':list.length?list.map((s,i)=>{const cnt={}; s.events.forEach(e=>cnt[e.type]=(cnt[e.type]||0)+1);
+  return `<div class="ad-s" data-i="${i}"><div class="ad-sh"><b>${esc2(s.code)}</b><span class="ad-tag ${(s.end||s.endKST)?'':'open'}">${(s.end||s.endKST)?'종료':'진행 중 또는 중단'}</span>
   <div class="meta">${s.startKST} ~ ${s.endKST?s.endKST.slice(11):'(마지막 저장 '+(s.lastSaveKST||'').slice(11)+')'}, ${dur(s)}, 기록 ${s.events.length}개${s.endedBy?', 종료: '+(s.endedBy==='hold'?'10초 길게 누르기':esc2(s.endedBy)):''}</div></div>
   <div class="ad-body"><div class="ad-sum">${Object.entries(cnt).map(([k,v])=>`<span>${esc2(k)} ${v}</span>`).join('')}</div>
-  <div class="ad-btns" style="margin-bottom:8px"><button data-act="csv">이 세션 CSV</button><button data-act="json">이 세션 JSON</button><button data-act="del">삭제</button></div>
+  <div class="ad-btns" style="margin-bottom:8px"><button data-act="csv">이 세션 CSV</button><button data-act="json">이 세션 JSON</button>${adMode==='local'?'<button data-act="del">삭제</button>':''}</div>${adMode==='local'&&hasServer()?`<p class="ad-note" style="margin:0 0 8px">구글 시트 전송: ${Math.min(s.sentSeq||0,s.events.length)} / ${s.events.length}</p>`:''}
   <table class="ad-tbl"><thead><tr><th>시각(KST)</th><th class="el">경과</th><th>화면</th><th>종류</th><th>내용</th></tr></thead><tbody>
   ${s.events.map(e=>`<tr><td class="k">${e.kst.slice(11)}</td><td class="k el">${e.el}s</td><td class="k">${esc2(e.screen)}</td><td class="ty">${esc2(e.type)}</td><td>${esc2(e.detail)}</td></tr>`).join('')}</tbody></table></div></div>`;}).join(''):'<div class="ad-empty">아직 저장된 기록이 없어요.</div>'}</div>`;
  ad.querySelector('#ad-csv').onclick=()=>dl('lockstar_logs_'+kst(Date.now()).replace(/[: ]/g,'-')+'.csv',toCSV(list),'text/csv;charset=utf-8');
  ad.querySelector('#ad-json').onclick=()=>dl('lockstar_logs_'+kst(Date.now()).replace(/[: ]/g,'-')+'.json',JSON.stringify(list,null,1),'application/json');
  ad.querySelector('#ad-copy').onclick=async e=>{try{await navigator.clipboard.writeText(JSON.stringify(list));e.target.textContent='복사됨';}catch(_){e.target.textContent='복사 실패';}};
- ad.querySelector('#ad-re').onclick=renderAdmin;
+ ad.querySelector('#ad-re').onclick=async()=>{if(adMode==='server'){adSrv=null;renderAdmin();await loadSrv();} renderAdmin();};
+ const ms_=ad.querySelector('#ad-m-s'), ml_=ad.querySelector('#ad-m-l'); if(ms_) ms_.onclick=async()=>{adMode='server'; renderAdmin(); await loadSrv(); renderAdmin();}; if(ml_) ml_.onclick=()=>{adMode='local'; renderAdmin();};
+ const kg=ad.querySelector('#ad-key-go'); if(kg){const go2=async()=>{try{localStorage.setItem(AK,ad.querySelector('#ad-key').value.trim());}catch(_){} adSrv=null; adErr=''; renderAdmin(); await loadSrv(); renderAdmin();}; kg.onclick=go2; ad.querySelector('#ad-key').addEventListener('keydown',e=>{if(e.key==='Enter')go2();});}
  ad.querySelector('#ad-x').onclick=()=>{history.replaceState(null,'',location.pathname+location.search); showAdmin(false);};
  ad.querySelectorAll('.ad-s').forEach(el=>{const s=list[+el.dataset.i];
   el.querySelector('.ad-sh').onclick=()=>el.classList.toggle('on');
@@ -1708,11 +1733,11 @@ function renderAdmin(){const d=store.load(); if(S&&!ended){flush(true);} const l
    if(a==='csv') dl(s.code+'_'+s.startKST.replace(/[: ]/g,'-')+'.csv',toCSV([s]),'text/csv;charset=utf-8');
    if(a==='json') dl(s.code+'_'+s.startKST.replace(/[: ]/g,'-')+'.json',JSON.stringify(s,null,1),'application/json');
    if(a==='del'&&confirm(s.code+' 세션 기록을 삭제할까요? 되돌릴 수 없어요.')){const d2=store.load(); delete d2.sessions[s.id]; store.save(d2); renderAdmin();}});});}
-function showAdmin(on){ad.classList.toggle('on',on); if(on){renderAdmin(); ov.classList.remove('on');} else if(!S) ov.classList.add('on');}
+function showAdmin(on){ad.classList.toggle('on',on); if(on){adSrv=null; renderAdmin(); ov.classList.remove('on'); if(adMode==='server') loadSrv().then(renderAdmin);} else if(!S) ov.classList.add('on');}
 const isAdmin=()=>/^#\/?admin$/.test(location.hash)||/\/admin\/?$/.test(location.pathname);
 addEventListener('hashchange',()=>showAdmin(isAdmin()));
 addEventListener('storage',e=>{if(e.key===LS_KEY&&ad.classList.contains('on'))renderAdmin();});
-setInterval(()=>{if(ad.classList.contains('on')&&!ad.querySelector('.ad-s.on'))renderAdmin();},5000);
+setInterval(async()=>{if(!ad.classList.contains('on')||ad.querySelector('.ad-s.on')||ad.querySelector('#ad-key'))return; if(adMode==='server'){await loadSrv();} renderAdmin();},8000);
 if(isAdmin()) showAdmin(true); else {ov.classList.add('on'); setTimeout(()=>codeIn.focus(),300);}
 window.__lockstarLog={log,flush,endSession};
 })();
