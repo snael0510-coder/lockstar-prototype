@@ -1248,11 +1248,11 @@ function frame(){requestAnimationFrame(frame); if(current!=='map')return; const 
  msvg.innerHTML=E.map(e=>{const A=nodes[e.a],B=nodes[e.b];if(!A||!B)return'';const op=map.mode==='3d'?Math.min(A.o,B.o)*.7:1;return `<line class="${e.hot?'hot':''}" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" style="opacity:${op}"/>`;}).join('');
  while(elabs.length<E.length){const d=document.createElement('div');d.className='elab';stage.appendChild(d);elabs.push(d);}
  elabs.forEach((d,k)=>{const e=E[k];if(!e||!e.show){d.style.opacity=0;return;}const A=nodes[e.a],B=nodes[e.b];d.textContent=e.l;d.style.opacity=1;d.style.zIndex=900;d.style.transform=`translate(${(A.x+B.x)/2}px,${(A.y+B.y)/2}px) translate(-50%,-50%)`;});
- $('#maphint').innerHTML=map.mode==='3d'?'<b>내 피드 3D 맵</b><span>드래그해서 돌려 보기</span>':map.mode==='post'?'<b>이 게시물과 이어진 게시물</b><span>게시물을 누르면 해당 게시물로 이동</span>':'<b>이 정보의 근거</b><span>게시물을 누르면 해당 게시물로 이동</span>';}
+ $('#maphint').innerHTML=map.mode==='3d'?'<b>내 피드 3D 맵</b><span>드래그해서 돌려 보기</span>':map.mode==='post'?'<b>이 게시물과 이어진 게시물</b><span>다른 게시물을 눌러 이동</span>':'<b>이 정보의 근거</b><span>게시물을 누르면 연결 보기</span>';}
 requestAnimationFrame(frame);
 stage.addEventListener('pointerdown',e=>{map.drag={x:e.clientX,y:e.clientY,yaw:map.yaw,pitch:map.pitch,moved:false,target:e.target.closest('.mnode')};});
 window.addEventListener('pointermove',e=>{const d=map.drag;if(!d)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;if(Math.hypot(dx,dy)>5)d.moved=true;if(map.mode==='3d'&&d.moved){map.yaw=d.yaw+dx*.01;map.pitch=Math.max(-1,Math.min(1,d.pitch+dy*.008));}});
-window.addEventListener('pointerup',()=>{const d=map.drag;map.drag=null;if(!d||d.moved||!d.target)return;const id=d.target.dataset.id;if(id)openPostFeed(id);});
+window.addEventListener('pointerup',()=>{const d=map.drag;map.drag=null;if(!d||d.moved||!d.target)return;const id=d.target.dataset.id;if(id)openMap('post',id);});
 function renderFoot(){const f=$('#mapfoot');
  if(map.mode==='3d'){f.innerHTML=`<div class="t">게시물을 누르면 그 게시물과 이어진 게시물들이 평면으로 펼쳐져요</div><div class="chips">${Object.entries(CATS).map(([c,col])=>`<span style="background:${col}">${c}</span>`).join('')}</div>`;$('#map-title').textContent='추론 맵';return;}
  let chips,t;
