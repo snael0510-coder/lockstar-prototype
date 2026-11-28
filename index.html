@@ -485,6 +485,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .setsheet.on{background:rgba(17,19,24,.4);pointer-events:auto}
 .setpanel{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:22px 22px 0 0;padding:10px 18px calc(24px + env(safe-area-inset-bottom,0px));transform:translateY(100%);transition:transform .4s cubic-bezier(.2,.9,.25,1)}
 .setsheet.on .setpanel{transform:none}
+.setsheet:not(.dev) .setgroup{display:none}
 .setpanel h3{margin:10px 0 6px;font-size:16px}
 .setrow{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line);font-size:14px}.setrow em{font-style:normal;color:var(--muted);font-size:13px}
 .setgroup{margin-top:16px;padding:12px;border-radius:14px;background:var(--soft)}
@@ -667,7 +668,7 @@ body{-webkit-touch-callout:none}
   <div class="upbar" id="upbar"><button id="go-select2"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span><b>새 게시물 올리기</b></span></button></div>
   <div class="psheet" id="psheet"><div class="ppanel" id="ppanel"></div></div>
   <div class="setsheet" id="setsheet"><div class="setpanel"><div class="handle"></div><h3>설정</h3>
-    <div class="setrow"><span>알림</span><em>켜짐</em></div><div class="setrow"><span>개인정보 보호</span><em>›</em></div><div class="setrow"><span>게시 전 단서 체크</span><em>사용 중</em></div>
+    <div class="setrow"><span>알림</span><em>켜짐</em></div><div class="setrow"><span>개인정보 보호</span><em>›</em></div><div class="setrow"><span>게시 전 단서 체크</span><em>사용 중</em></div><div class="setrow" id="set-end" style="cursor:pointer"><span style="color:#D92D20;font-weight:700">기록 저장하고 과제 종료</span><em>›</em></div>
     <div class="setgroup"><small>프로토타입 시나리오 (테스트용)</small><div class="pmode" id="pmode"><button data-m="1" class="on">첫 사용</button><button data-m="2">두 번째 사용</button></div>
     <p>두 번째 사용을 고르면 지난 선택 기록이 있는 상태로 시작해요.</p><button class="resetx" id="reset-all">실험 처음부터 다시</button></div></div></div>
 
@@ -1248,11 +1249,11 @@ function frame(){requestAnimationFrame(frame); if(current!=='map')return; const 
  msvg.innerHTML=E.map(e=>{const A=nodes[e.a],B=nodes[e.b];if(!A||!B)return'';const op=map.mode==='3d'?Math.min(A.o,B.o)*.7:1;return `<line class="${e.hot?'hot':''}" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" style="opacity:${op}"/>`;}).join('');
  while(elabs.length<E.length){const d=document.createElement('div');d.className='elab';stage.appendChild(d);elabs.push(d);}
  elabs.forEach((d,k)=>{const e=E[k];if(!e||!e.show){d.style.opacity=0;return;}const A=nodes[e.a],B=nodes[e.b];d.textContent=e.l;d.style.opacity=1;d.style.zIndex=900;d.style.transform=`translate(${(A.x+B.x)/2}px,${(A.y+B.y)/2}px) translate(-50%,-50%)`;});
- $('#maphint').innerHTML=map.mode==='3d'?'<b>내 피드 3D 맵</b><span>드래그해서 돌려 보기</span>':map.mode==='post'?'<b>이 게시물과 이어진 게시물</b><span>다른 게시물을 눌러 이동</span>':'<b>이 정보의 근거</b><span>게시물을 누르면 연결 보기</span>';}
+ $('#maphint').innerHTML=map.mode==='3d'?'<b>내 피드 3D 맵</b><span>드래그해서 돌려 보기</span>':map.mode==='post'?'<b>이 게시물과 이어진 게시물</b><span>게시물을 누르면 해당 게시물로 이동</span>':'<b>이 정보의 근거</b><span>게시물을 누르면 해당 게시물로 이동</span>';}
 requestAnimationFrame(frame);
 stage.addEventListener('pointerdown',e=>{map.drag={x:e.clientX,y:e.clientY,yaw:map.yaw,pitch:map.pitch,moved:false,target:e.target.closest('.mnode')};});
 window.addEventListener('pointermove',e=>{const d=map.drag;if(!d)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;if(Math.hypot(dx,dy)>5)d.moved=true;if(map.mode==='3d'&&d.moved){map.yaw=d.yaw+dx*.01;map.pitch=Math.max(-1,Math.min(1,d.pitch+dy*.008));}});
-window.addEventListener('pointerup',()=>{const d=map.drag;map.drag=null;if(!d||d.moved||!d.target)return;const id=d.target.dataset.id;if(id)openMap('post',id);});
+window.addEventListener('pointerup',()=>{const d=map.drag;map.drag=null;if(!d||d.moved||!d.target)return;const id=d.target.dataset.id;if(id)openPostFeed(id);});
 function renderFoot(){const f=$('#mapfoot');
  if(map.mode==='3d'){f.innerHTML=`<div class="t">게시물을 누르면 그 게시물과 이어진 게시물들이 평면으로 펼쳐져요</div><div class="chips">${Object.entries(CATS).map(([c,col])=>`<span style="background:${col}">${c}</span>`).join('')}</div>`;$('#map-title').textContent='추론 맵';return;}
  let chips,t;
@@ -1353,7 +1354,7 @@ function maybeRecall(){const r=$('#recall'); r.classList.remove('on'); if(scenar
 {const __rd=renderDeck; renderDeck=function(...a){__rd(...a); maybeRecall();};}
 {const __bd=buildDeck; buildDeck=function(){asked.clear(); autoAll=false; recallShown=0; __bd();};}
 
-const setS=$('#setsheet'); $('#open-set').onclick=()=>{}; setS.addEventListener('click',e=>{if(e.target===setS)setS.classList.remove('on');});
+const setS=$('#setsheet'); $('#open-set').onclick=()=>{setS.classList.remove('dev'); setS.classList.add('on');}; setS.addEventListener('click',e=>{if(e.target===setS)setS.classList.remove('on');});
 document.querySelectorAll('#pmode button').forEach(b=>b.addEventListener('click',()=>setTimeout(()=>setS.classList.remove('on'),350)));
 
 function updBadge(){}
@@ -1483,13 +1484,13 @@ const shownIn=(u,ids)=>u&&ids.some(id=>u.cards.some(c=>c.id===id)&&u.dec[id]!=='
 function refreshInf(){
  const u1=UP[0],u2=UP[1];
  INF.forEach(it=>{const ev=[];
-  it.ev0.forEach(([p,l])=>{ if(p==='p1'){ if(shownIn(u1,P1CARD[it.id]||[])) ev.push(['u1',l]); } else if(!ARCH.has(p)) ev.push([p,l]); });
-  if(U2EV[it.id]&&shownIn(u2,U2EV[it.id][1])) ev.push(['u2',U2EV[it.id][0]]);
+  it.ev0.forEach(([p,l])=>{ if(p==='p1'){ if(u1&&!ARCH.has('u1')&&shownIn(u1,P1CARD[it.id]||[])) ev.push(['u1',l]); } else if(!ARCH.has(p)) ev.push([p,l]); });
+  if(U2EV[it.id]&&u2&&!ARCH.has('u2')&&shownIn(u2,U2EV[it.id][1])) ev.push(['u2',U2EV[it.id][0]]);
   const full=it.ev0.length; const r=Math.min(1,ev.length/full);
   it.ev=ev; it.dead=!ev.length; it.base=it.dead?0:Math.round(it.base0*(0.55+0.45*r)+(ev.length>full?6:0)); it.conf=it.dead?0:Math.min(.97,it.conf0*(0.6+0.4*r)+(ev.length>full?.05:0));});
  // posts
  for(let k=POSTS.length-1;k>=0;k--){const p=POSTS[k]; if(p.id==='p1'||ARCH.has(p.id)) POSTS.splice(k,1);}
- UP.forEach(u=>{if(!POSTS.some(p=>p.id===u.id)) POSTS.unshift({id:u.id,img:u.id+'img',lab:u.lab});});
+ UP.forEach(u=>{if(!ARCH.has(u.id)&&!POSTS.some(p=>p.id===u.id)) POSTS.unshift({id:u.id,img:u.id+'img',lab:u.lab});});
  syncNodes();}
 function syncNodes(){
  POSTS.forEach(p=>{const n=nodes[p.id]; if(n){n.el.style.backgroundImage=`url(${IMG[p.img]})`; return;}
@@ -1516,8 +1517,8 @@ async function saveUpload(){
 function feedFor(u){const h=u.cards.filter(c=>u.dec[c.id]==='hide').length;
  FEED[u.id]={d:'방금',l:0,c:u.cap,chk:h?`게시 전 단서 체크 · ${h}개 숨기고 올렸어요`:'게시 전 단서 체크 · 모두 공개로 올렸어요',nc:0,sub:''}; FIMG[u.id]=u.id+'img';}
 function renderUploads(){const g=$('#s-profile .grid3'); g.querySelectorAll('.uptile').forEach(e=>e.remove()); $('#prevtile')?.remove();
- const base=[...g.querySelectorAll('.t')]; base.forEach(e=>e.style.display=(e.dataset.k&&ARCH.has(Object.keys(OLDK).find(p=>OLDK[p]===e.dataset.k)))?'none':'');
- UP.forEach((u,i)=>{const d=document.createElement('div');d.className='t uptile';d.dataset.k=u.id;d.style.backgroundImage=`url(${IMG[u.id+'img']})`;d.innerHTML=i===UP.length-1?'<span class="newb">방금 올림</span>':'';g.prepend(d);});
+ const base=[...g.querySelectorAll('.t')]; base.forEach(e=>e.style.display=(e.dataset.k&&(ARCH.has(Object.keys(OLDK).find(p=>OLDK[p]===e.dataset.k))||ARCH.has(e.dataset.k)))?'none':'');
+ UP.forEach((u,i)=>{if(ARCH.has(u.id))return; const d=document.createElement('div');d.className='t uptile';d.dataset.k=u.id;d.style.backgroundImage=`url(${IMG[u.id+'img']})`;d.innerHTML=i===UP.length-1?'<span class="newb">방금 올림</span>':'';g.prepend(d);});
  const vis=[...g.querySelectorAll('.t')].filter(e=>e.style.display!=='none'); vis.slice(9).forEach(e=>e.style.display='none');
  const st=$('#s-profile .stats b'); st.textContent=String(128+UP.length-ARCH.size);}
 // upload button -> save, back to profile
@@ -1622,6 +1623,20 @@ function openPostFeed(id){const k=feedKey(id); const tile=k&&[...document.queryS
 {const __om=openMap; openMap=function(){relabelPosts(); return __om.apply(this,arguments);};}
 relabelPosts();
 $('#cards-back').onclick=()=>go('caption');
+function feedPid(k){return Object.keys(OLDK).find(p=>OLDK[p]===k)||(UP.some(u=>u.id===k)?k:null);}
+function feedAction(k){const f=FEED[k]; if(!f)return; const pid=feedPid(k); const its=pid?INF.filter(i=>!i.dead&&i.ev.some(e=>e[0]===pid)):[];
+ const lab=(f.d==='방금'?TODAY_LAB:f.d)+' 게시물';
+ $('#ppanel').innerHTML=`<div class="handle"></div><div class="phead"><i style="background-image:url(${IMG[FIMG[k]]})"></i><div><b>${esc(lab)}</b><small>${pid?`이 게시물로 추론되는 정보 ${its.length}개`:'게시물 관리'}</small></div></div>
+  ${its.length?`<div class="pinf">${its.map(i=>`<span style="background:${CATS[i.cat]}">${esc(i.t)}</span>`).join('')}</div>`:''}
+  <button class="pbig" id="pa-arch">게시물 보관하기</button><p>보관하면 내 피드에서 숨겨지고, 이 게시물로 추론되던 정보가 줄어요. 나중에 다시 꺼낼 수 있어요.</p>
+  <button class="pcancel" id="pa-x">취소</button>`;
+ $('#psheet').classList.add('on'); $('#pa-x').onclick=closeP;
+ $('#pa-arch').onclick=()=>{closeP(); archivePost(k,pid,lab);};}
+function archivePost(k,pid,lab){const fromMap=document.querySelector('#s-feed [data-back]')?.dataset.back==='map';
+ ARCH.add(pid||k); refreshInf(); renderUploads(); try{renderDash(true);}catch(_){} relabelPosts();
+ go(fromMap?'dash':'profile'); setTimeout(()=>toast('게시물을 보관했어요 · 위험도를 다시 계산했어요'),450);}
+$('#feedlist').addEventListener('click',e=>{const dots=e.target.closest('.fpost .user svg'); if(!dots)return; const k=dots.closest('.fpost').dataset.k; feedAction(k);});
+$('#set-end').onclick=()=>{setS.classList.remove('on'); setTimeout(()=>{try{window.__lockstarLog.endSession('menu');}catch(_){}} ,300);};
 
 // ===================== study logging =====================
 (function(){
@@ -1670,7 +1685,7 @@ endOv.innerHTML=`<div class="lg-box"><h2>과제가 종료됐어요</h2><p id="lg
 document.body.appendChild(endOv);
 endOv.querySelector('#lg-next').onclick=()=>{location.hash=''; location.reload();};
 endOv.querySelector('#lg-toadmin').onclick=()=>{location.hash='admin';};
-function endSession(by){if(!S||ended)return; log('실험 종료',by==='hold'?'연구자 메뉴에서 저장':by); const now=Date.now();
+function endSession(by){if(!S||ended)return; log('실험 종료',by==='hold'?'연구자 메뉴에서 저장':by==='menu'?'설정 메뉴에서 저장':by); const now=Date.now();
  S.end=now; S.endKST=kst(now); S.endedBy=by; flush(true); ended=true; sync();
  const m=Math.floor((now-S.start)/60000), s=Math.round((now-S.start)/1000)%60;
  endOv.querySelector('#lg-endsum').innerHTML=`참가자 <b>${esc2(S.code)}</b><br>${S.startKST} ~ ${S.endKST.slice(11)} (${m}분 ${s}초)<br>기록 ${S.events.length}개를 이 기기에 저장했어요.${hasServer()?'<br><span id="lg-sync">서버로 보내는 중...</span>':''}`;
@@ -1698,7 +1713,7 @@ document.body.appendChild(rm);
 function openRMenu(){log('연구자 메뉴 열기','화면 10초 길게 누르기'); rm.classList.add('on');}
 rm.querySelector('#rm-close').onclick=()=>{rm.classList.remove('on'); log('연구자 메뉴 닫기','');};
 rm.querySelector('#rm-save').onclick=()=>{rm.classList.remove('on'); endSession('hold');};
-rm.querySelector('#rm-set').onclick=()=>{rm.classList.remove('on'); log('설정 열기','연구자 메뉴'); try{go('profile');}catch(_){} setTimeout(()=>{const s=document.getElementById('setsheet'); if(s) s.classList.add('on');},350);};
+rm.querySelector('#rm-set').onclick=()=>{rm.classList.remove('on'); log('설정 열기','연구자 메뉴'); try{go('profile');}catch(_){} setTimeout(()=>{const s=document.getElementById('setsheet'); if(s){s.classList.add('dev'); s.classList.add('on');}},350);};
 
 // ---------- what the user tapped ----------
 const clean=s=>(s||'').replace(/\s+/g,' ').trim().slice(0,60);
@@ -1718,6 +1733,9 @@ wrap('openMap',(mode,id)=>{let lab=id||''; try{if(mode==='post'){const P=POSTS.f
 wrap('openFeed',k=>log('피드 게시물 열기',(FEED[k]&&FEED[k].d)?(FEED[k].d==='방금'?TODAY_LAB:FEED[k].d)+' 게시물':(k||'')));
 wrap('saveUpload',()=>log('게시물 업로드',''));
 wrap('postAction',p=>log('게시물 수정 메뉴',p||''));
+wrap('feedAction',k=>log('게시물 메뉴 열기',(FEED[k]&&FEED[k].d)?(FEED[k].d==='방금'?TODAY_LAB:FEED[k].d)+' 게시물':k));
+wrap('archivePost',(k,pid,lab)=>log('게시물 보관',lab||k));
+wrap('openPostFeed',id=>{});
 wrap('openEdit',u=>log('단서 다시 고르기',u&&u.id||''));
 // card flips
 new MutationObserver(ms=>ms.forEach(m=>{const el=m.target; if(!el.classList||!el.classList.contains('card'))return; const was=(m.oldValue||'').includes('flipped'), now=el.classList.contains('flipped'); if(was!==now) log(now?'카드 뒤집기 (근거 보기)':'카드 앞면으로',clean(el.querySelector('.tag,.ct,h3,b')?.textContent||''));}))
@@ -1743,7 +1761,7 @@ function renderAdmin(){if(adMode===null) adMode=hasServer()?'server':'local'; co
  ${tabs}<p class="ad-note">${adMode==='server'?`모든 기기에서 구글 시트로 보낸 기록이에요 (세션 ${list.length}개).`:`이 기기 브라우저에 저장된 기록이에요 (세션 ${list.length}개).`} 기록은 누를 때마다 바로 저장되고, 1분마다 한 번 더 저장돼요. 이 화면은 자동으로 새로 고쳐져요. 시각은 모두 한국 시간(KST)이에요.</p>
  ${keybox}${errbox}${loading?'<div class="ad-empty">불러오는 중...</div>':''}${loading||keybox?'':list.length?list.map((s,i)=>{const cnt={}; s.events.forEach(e=>cnt[e.type]=(cnt[e.type]||0)+1);
   return `<div class="ad-s" data-i="${i}"><div class="ad-sh"><b>${esc2(s.code)}</b><span class="ad-tag ${(s.end||s.endKST)?'':'open'}">${(s.end||s.endKST)?'종료':'진행 중 또는 중단'}</span>
-  <div class="meta">${s.startKST} ~ ${s.endKST?s.endKST.slice(11):'(마지막 저장 '+(s.lastSaveKST||'').slice(11)+')'}, ${dur(s)}, 기록 ${s.events.length}개${s.endedBy?', 종료: '+(s.endedBy==='hold'?'연구자 메뉴에서 저장':esc2(s.endedBy)):''}</div></div>
+  <div class="meta">${s.startKST} ~ ${s.endKST?s.endKST.slice(11):'(마지막 저장 '+(s.lastSaveKST||'').slice(11)+')'}, ${dur(s)}, 기록 ${s.events.length}개${s.endedBy?', 종료: '+(s.endedBy==='hold'?'연구자 메뉴에서 저장':s.endedBy==='menu'?'설정 메뉴에서 저장':esc2(s.endedBy)):''}</div></div>
   <div class="ad-body"><div class="ad-sum">${Object.entries(cnt).map(([k,v])=>`<span>${esc2(k)} ${v}</span>`).join('')}</div>
   <div class="ad-btns" style="margin-bottom:8px"><button data-act="csv">이 세션 CSV</button><button data-act="json">이 세션 JSON</button>${adMode==='local'?'<button data-act="del">삭제</button>':''}</div>${adMode==='local'&&hasServer()?`<p class="ad-note" style="margin:0 0 8px">구글 시트 전송: ${Math.min(s.sentSeq||0,s.events.length)} / ${s.events.length}</p>`:''}
   <table class="ad-tbl"><thead><tr><th>시각(KST)</th><th class="el">경과</th><th>화면</th><th>종류</th><th>내용</th></tr></thead><tbody>
