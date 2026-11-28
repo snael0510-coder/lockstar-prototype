@@ -110,7 +110,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke
 @keyframes march{to{stroke-dashoffset:-30}}
 
 /* cards */
-.progress{display:flex;align-items:center;gap:10px;padding:6px 14px 0 22px;flex:none}
+.progress{display:flex;align-items:center;gap:8px;padding:6px 14px 0 6px;flex:none}
 .track{flex:1;height:4px;border-radius:4px;background:var(--line);overflow:hidden}
 .track i{display:block;height:100%;background:var(--ink);border-radius:4px;transition:width .4s cubic-bezier(.2,.8,.2,1)}
 .count{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:30px;text-align:right}
@@ -717,7 +717,7 @@ body{-webkit-touch-callout:none}
 
   <section class="screen off-r" id="s-cards">
     <div class="status"></div>
-    <div class="progress"><div class="track"><i id="prog"></i></div><span class="count" id="count">1 / 6</span>
+    <div class="progress"><button class="iconbtn" id="cards-back" aria-label="뒤로"><svg class="i" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button><div class="track"><i id="prog"></i></div><span class="count" id="count">1 / 6</span>
       </div>
     <div class="deck" id="deck"></div>
     <div class="recall" id="recall"></div>
@@ -1248,15 +1248,15 @@ function frame(){requestAnimationFrame(frame); if(current!=='map')return; const 
  msvg.innerHTML=E.map(e=>{const A=nodes[e.a],B=nodes[e.b];if(!A||!B)return'';const op=map.mode==='3d'?Math.min(A.o,B.o)*.7:1;return `<line class="${e.hot?'hot':''}" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" style="opacity:${op}"/>`;}).join('');
  while(elabs.length<E.length){const d=document.createElement('div');d.className='elab';stage.appendChild(d);elabs.push(d);}
  elabs.forEach((d,k)=>{const e=E[k];if(!e||!e.show){d.style.opacity=0;return;}const A=nodes[e.a],B=nodes[e.b];d.textContent=e.l;d.style.opacity=1;d.style.zIndex=900;d.style.transform=`translate(${(A.x+B.x)/2}px,${(A.y+B.y)/2}px) translate(-50%,-50%)`;});
- $('#maphint').innerHTML=map.mode==='3d'?'<b>내 피드 3D 맵</b><span>드래그해서 돌려 보기</span>':map.mode==='post'?'<b>이 게시물과 이어진 게시물</b><span>다른 게시물을 눌러 이동</span>':'<b>이 정보의 근거</b><span>게시물을 누르면 연결 보기</span>';}
+ $('#maphint').innerHTML=map.mode==='3d'?'<b>내 피드 3D 맵</b><span>드래그해서 돌려 보기</span>':map.mode==='post'?'<b>이 게시물과 이어진 게시물</b><span>게시물을 누르면 해당 게시물로 이동</span>':'<b>이 정보의 근거</b><span>게시물을 누르면 해당 게시물로 이동</span>';}
 requestAnimationFrame(frame);
 stage.addEventListener('pointerdown',e=>{map.drag={x:e.clientX,y:e.clientY,yaw:map.yaw,pitch:map.pitch,moved:false,target:e.target.closest('.mnode')};});
 window.addEventListener('pointermove',e=>{const d=map.drag;if(!d)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;if(Math.hypot(dx,dy)>5)d.moved=true;if(map.mode==='3d'&&d.moved){map.yaw=d.yaw+dx*.01;map.pitch=Math.max(-1,Math.min(1,d.pitch+dy*.008));}});
-window.addEventListener('pointerup',()=>{const d=map.drag;map.drag=null;if(!d||d.moved||!d.target)return;const id=d.target.dataset.id;if(id)openMap('post',id);});
+window.addEventListener('pointerup',()=>{const d=map.drag;map.drag=null;if(!d||d.moved||!d.target)return;const id=d.target.dataset.id;if(id)openPostFeed(id);});
 function renderFoot(){const f=$('#mapfoot');
  if(map.mode==='3d'){f.innerHTML=`<div class="t">게시물을 누르면 그 게시물과 이어진 게시물들이 평면으로 펼쳐져요</div><div class="chips">${Object.entries(CATS).map(([c,col])=>`<span style="background:${col}">${c}</span>`).join('')}</div>`;$('#map-title').textContent='추론 맵';return;}
  let chips,t;
- if(map.mode==='post'){const p=POSTS.find(p=>p.id===map.focus);const its=sorted().filter(i=>i.ev.some(e=>e[0]===map.focus));t=`「${p.lab}」 게시물로 추론되는 정보 ${its.length}개`;chips=its.map(i=>`<span data-i="${i.id}" style="background:${CATS[i.cat]};cursor:pointer">${i.t}</span>`).join('');$('#map-title').textContent=p.lab;}
+ if(map.mode==='post'){const p=POSTS.find(p=>p.id===map.focus);const its=sorted().filter(i=>i.ev.some(e=>e[0]===map.focus));t=`${p.lab}로 추론되는 정보 ${its.length}개`;chips=its.map(i=>`<span data-i="${i.id}" style="background:${CATS[i.cat]};cursor:pointer">${i.t}</span>`).join('');$('#map-title').textContent=p.lab;}
  else{const it=INF.find(i=>i.id===map.focus);t=`${it.t} · ${it.v} · 확신도 ${Math.round(it.conf*100)}%`;chips=it.ev.map(([p,l])=>`<span style="background:#fff">${POSTS.find(x=>x.id===p).lab} — ${l}</span>`).join('');$('#map-title').textContent=it.t;}
  f.innerHTML=`<div class="t">${t}</div><div class="chips">${chips}</div>`;
  f.querySelectorAll('[data-i]').forEach(s=>s.onclick=()=>openMap('inf',s.dataset.i));
@@ -1353,7 +1353,7 @@ function maybeRecall(){const r=$('#recall'); r.classList.remove('on'); if(scenar
 {const __rd=renderDeck; renderDeck=function(...a){__rd(...a); maybeRecall();};}
 {const __bd=buildDeck; buildDeck=function(){asked.clear(); autoAll=false; recallShown=0; __bd();};}
 
-const setS=$('#setsheet'); $('#open-set').onclick=()=>setS.classList.add('on'); setS.addEventListener('click',e=>{if(e.target===setS)setS.classList.remove('on');});
+const setS=$('#setsheet'); $('#open-set').onclick=()=>{}; setS.addEventListener('click',e=>{if(e.target===setS)setS.classList.remove('on');});
 document.querySelectorAll('#pmode button').forEach(b=>b.addEventListener('click',()=>setTimeout(()=>setS.classList.remove('on'),350)));
 
 function updBadge(){}
@@ -1538,7 +1538,7 @@ $('#reset-all').onclick=()=>location.reload();
 // ---------- map foot: posts you can fix ----------
 renderFoot=function(){const f=$('#mapfoot'); let t,rows;
  const row=p=>{const P=POSTS.find(x=>x.id===p); if(!P) return ''; const up=p[0]==='u'; return `<button class="prow" data-p="${p}"><i style="background-image:url(${IMG[P.img]})"></i><span><b>${P.lab}</b><small>${up?'단서 다시 고르기':'게시물 보관하기'}</small></span><em>수정</em></button>`;};
- if(map.mode==='post'){const P=POSTS.find(p=>p.id===map.focus); const its=sorted().filter(i=>i.ev.some(e=>e[0]===map.focus)); t=`「${P?P.lab:''}」 게시물로 추론되는 정보 ${its.length}개`; rows=`<div class="chips">${its.map(i=>`<span data-i="${i.id}" style="background:${CATS[i.cat]};cursor:pointer">${i.t}</span>`).join('')}</div>`; $('#map-title').textContent='게시물 연결';}
+ if(map.mode==='post'){const P=POSTS.find(p=>p.id===map.focus); const its=sorted().filter(i=>i.ev.some(e=>e[0]===map.focus)); t=`${P?P.lab:''}로 추론되는 정보 ${its.length}개`; rows=`<div class="chips">${its.map(i=>`<span data-i="${i.id}" style="background:${CATS[i.cat]};cursor:pointer">${i.t}</span>`).join('')}</div>`; $('#map-title').textContent='게시물 연결';}
  else{const it=INF.find(i=>i.id===map.focus); t=it.dead?`${it.t} · 숨긴 덕분에 더 이상 추론되지 않아요`:`${it.t} · ${it.v} · 확신도 ${Math.round(it.conf*100)}%`; rows=''; $('#map-title').textContent=it.t;}
  f.innerHTML=`<div class="t">${t}</div>${rows}`;
  f.querySelectorAll('[data-i]').forEach(s=>s.onclick=()=>openMap('inf',s.dataset.i));
@@ -1605,6 +1605,24 @@ const __bp2=buildPost; buildPost=function(){__bp2(); const ph=$('#photo'); ph.qu
  const k=picked[0]; ph.style.backgroundImage=`url(${IMG[PICK[k].img]})`; ph.style.backgroundPosition='center';
  const h=document.createElement('div'); h.className='herofx'; h.innerHTML=slideFx(k); ph.insertBefore(h,ph.firstChild); applyMasks(false);};
 
+
+// ---------- post labels by date + open post from map ----------
+const TODAY_LAB=new Date().toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric'});
+function feedKey(id){return (typeof OLDK!=='undefined'&&OLDK[id])||(FEED[id]?id:null);}
+function relabelPosts(){
+ POSTS.forEach(p=>{const k=feedKey(p.id); let d=k&&FEED[k]&&FEED[k].d; if(!d||d==='방금'||d==='수정됨') d=(p.id==='p1'||p.id[0]==='u')?TODAY_LAB:d; if(d) p.lab=d+' 게시물';});
+ const cnt={}; POSTS.forEach(p=>cnt[p.lab]=(cnt[p.lab]||0)+1);
+ const idx={}; POSTS.slice().reverse().forEach(p=>{if(cnt[p.lab]>1){idx[p.lab]=(idx[p.lab]||0)+1; p.lab=p.lab+' '+idx[p.lab];}});
+ Object.entries(nodes||{}).forEach(([id,n])=>{const P=POSTS.find(q=>q.id===id); if(P&&n&&n.el){const c=n.el.querySelector('.cap'); if(c)c.textContent=P.lab; n.el.setAttribute('aria-label',P.lab);}});}
+function openPostFeed(id){const k=feedKey(id); const tile=k&&[...document.querySelectorAll('#s-profile .grid3 .t')].some(e=>e.style.display!=='none'&&((e.id==='prevtile'?'prev':e.dataset.k)===k));
+ if(k&&FEED[k]&&tile){openFeed(k); const b=document.querySelector('#s-feed [data-back]'); if(b) b.dataset.back='map';} else openMap('post',id);}
+{const __of2=openFeed; openFeed=function(k){const b=document.querySelector('#s-feed [data-back]'); if(b) b.dataset.back='profile'; return __of2.apply(this,arguments);};}
+{const __sn=syncNodes; syncNodes=function(){relabelPosts(); const r=__sn.apply(this,arguments); relabelPosts(); return r;};}
+{const __am=applyScenario; applyScenario=function(){const r=__am.apply(this,arguments); relabelPosts(); return r;};}
+{const __om=openMap; openMap=function(){relabelPosts(); return __om.apply(this,arguments);};}
+relabelPosts();
+$('#cards-back').onclick=()=>go('caption');
+
 // ===================== study logging =====================
 (function(){
 const SERVER_URL='https://script.google.com/macros/s/AKfycbxp6rVPjHnU2wt3-FU9AA32e55UYL5-B8mieaGN_msYbs6HwfaV6unNWBNk7NMmtg0vJw/exec';
@@ -1652,25 +1670,35 @@ endOv.innerHTML=`<div class="lg-box"><h2>과제가 종료됐어요</h2><p id="lg
 document.body.appendChild(endOv);
 endOv.querySelector('#lg-next').onclick=()=>{location.hash=''; location.reload();};
 endOv.querySelector('#lg-toadmin').onclick=()=>{location.hash='admin';};
-function endSession(by){if(!S||ended)return; log('실험 종료',by==='hold'?'화면 10초 길게 누르기':by); const now=Date.now();
+function endSession(by){if(!S||ended)return; log('실험 종료',by==='hold'?'연구자 메뉴에서 저장':by); const now=Date.now();
  S.end=now; S.endKST=kst(now); S.endedBy=by; flush(true); ended=true; sync();
  const m=Math.floor((now-S.start)/60000), s=Math.round((now-S.start)/1000)%60;
  endOv.querySelector('#lg-endsum').innerHTML=`참가자 <b>${esc2(S.code)}</b><br>${S.startKST} ~ ${S.endKST.slice(11)} (${m}분 ${s}초)<br>기록 ${S.events.length}개를 이 기기에 저장했어요.${hasServer()?'<br><span id="lg-sync">서버로 보내는 중...</span>':''}`;
  if(hasServer()){const chk=()=>{const el=document.getElementById('lg-sync'); if(!el)return; if((S.sentSeq||0)>=S.events.length){el.textContent='구글 시트 전송 완료';} else {el.textContent=S.syncErr?'전송 재시도 중 (인터넷 확인)':'서버로 보내는 중...'; setTimeout(chk,1000);}}; setTimeout(chk,800);}
  endOv.classList.add('on');}
 const hold=document.createElement('div'); hold.className='lg-hold';
-hold.innerHTML=`<svg viewBox="0 0 132 132"><circle cx="66" cy="66" r="60" fill="none" stroke="rgba(255,255,255,.2)" stroke-width="6"/><circle id="lg-ring" cx="66" cy="66" r="60" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-dasharray="377" stroke-dashoffset="377"/></svg><b id="lg-sec">10</b><small>길게 누르면 종료</small>`;
+hold.innerHTML=`<svg viewBox="0 0 132 132"><circle cx="66" cy="66" r="60" fill="none" stroke="rgba(255,255,255,.2)" stroke-width="6"/><circle id="lg-ring" cx="66" cy="66" r="60" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-dasharray="377" stroke-dashoffset="377"/></svg><b id="lg-sec">10</b><small>연구자 메뉴</small>`;
 document.body.appendChild(hold);
 let hT=null,hRaf=null,hX=0,hY=0,hStart=0;
 function hCancel(){clearTimeout(hT);cancelAnimationFrame(hRaf);hT=null;hold.classList.remove('on');}
 function hTick(){const el=Date.now()-hStart; if(el>=HOLD_SHOW_MS) hold.classList.add('on');
  hold.querySelector('#lg-ring').setAttribute('stroke-dashoffset',String(377*(1-Math.min(1,el/HOLD_MS))));
  hold.querySelector('#lg-sec').textContent=Math.max(0,Math.ceil((HOLD_MS-el)/1000)); if(hT) hRaf=requestAnimationFrame(hTick);}
-document.addEventListener('pointerdown',e=>{if(!S||ended||e.isPrimary===false)return; hCancel(); hX=e.clientX;hY=e.clientY;hStart=Date.now();
- hT=setTimeout(()=>{hCancel(); endSession('hold');},HOLD_MS); hRaf=requestAnimationFrame(hTick);},true);
+document.addEventListener('pointerdown',e=>{if(!S||ended||e.isPrimary===false||document.querySelector('.lg-ov.on'))return; hCancel(); hX=e.clientX;hY=e.clientY;hStart=Date.now();
+ hT=setTimeout(()=>{hCancel(); swallow=true; openRMenu();},HOLD_MS); hRaf=requestAnimationFrame(hTick);},true);
 document.addEventListener('pointermove',e=>{if(hT&&Math.hypot(e.clientX-hX,e.clientY-hY)>HOLD_SLOP)hCancel();},true);
 ['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,hCancel,true));
+let swallow=false; ['pointerup','mouseup','touchend','click'].forEach(ev=>window.addEventListener(ev,e=>{if(!swallow)return; if(ev==='click'&&e.target.closest('.lg-box button'))return; e.stopImmediatePropagation(); if(ev!=='touchend') e.preventDefault(); if(ev==='pointerup') setTimeout(()=>{swallow=false;},400);},true));
 document.addEventListener('contextmenu',e=>{if(S&&!ended)e.preventDefault();});
+
+// ---------- researcher menu (10s hold) ----------
+const rm=document.createElement('div'); rm.className='lg-ov'; rm.id='lg-rmenu';
+rm.innerHTML=`<div class="lg-box"><h2>연구자 메뉴</h2><p>참가자에게는 보이지 않는 메뉴예요.</p><button id="rm-save">저장하고 과제 종료</button><button class="sub" id="rm-set">설정 열기</button><button class="sub" id="rm-close">닫기</button></div>`;
+document.body.appendChild(rm);
+function openRMenu(){log('연구자 메뉴 열기','화면 10초 길게 누르기'); rm.classList.add('on');}
+rm.querySelector('#rm-close').onclick=()=>{rm.classList.remove('on'); log('연구자 메뉴 닫기','');};
+rm.querySelector('#rm-save').onclick=()=>{rm.classList.remove('on'); endSession('hold');};
+rm.querySelector('#rm-set').onclick=()=>{rm.classList.remove('on'); log('설정 열기','연구자 메뉴'); try{go('profile');}catch(_){} setTimeout(()=>{const s=document.getElementById('setsheet'); if(s) s.classList.add('on');},350);};
 
 // ---------- what the user tapped ----------
 const clean=s=>(s||'').replace(/\s+/g,' ').trim().slice(0,60);
@@ -1687,7 +1715,7 @@ wrap('go',n=>log('화면 이동',SCREEN_NAME[n]||n));
 wrap('decide',(kind,el,dx)=>{try{const c=CARDS[idx]; if(!c)return; log(kind==='hide'?'단서 숨기기':'단서 공개',`${c.tag||c.id} (${dx!==undefined&&dx!==null?'스와이프':'버튼'})`);}catch(_){}});
 wrap('askChat',q=>log('AI 질문',clean(q)));
 wrap('openMap',(mode,id)=>{let lab=id||''; try{if(mode==='post'){const P=POSTS.find(p=>p.id===id); lab=P?P.lab:id;} else {const it=INF.find(i=>i.id===id); lab=it?it.t:id;}}catch(_){} log('추론 지도 열기',(mode==='post'?'게시물: ':'추론 정보: ')+lab);});
-wrap('openFeed',k=>log('피드 게시물 열기',k||''));
+wrap('openFeed',k=>log('피드 게시물 열기',(FEED[k]&&FEED[k].d)?(FEED[k].d==='방금'?TODAY_LAB:FEED[k].d)+' 게시물':(k||'')));
 wrap('saveUpload',()=>log('게시물 업로드',''));
 wrap('postAction',p=>log('게시물 수정 메뉴',p||''));
 wrap('openEdit',u=>log('단서 다시 고르기',u&&u.id||''));
@@ -1715,7 +1743,7 @@ function renderAdmin(){if(adMode===null) adMode=hasServer()?'server':'local'; co
  ${tabs}<p class="ad-note">${adMode==='server'?`모든 기기에서 구글 시트로 보낸 기록이에요 (세션 ${list.length}개).`:`이 기기 브라우저에 저장된 기록이에요 (세션 ${list.length}개).`} 기록은 누를 때마다 바로 저장되고, 1분마다 한 번 더 저장돼요. 이 화면은 자동으로 새로 고쳐져요. 시각은 모두 한국 시간(KST)이에요.</p>
  ${keybox}${errbox}${loading?'<div class="ad-empty">불러오는 중...</div>':''}${loading||keybox?'':list.length?list.map((s,i)=>{const cnt={}; s.events.forEach(e=>cnt[e.type]=(cnt[e.type]||0)+1);
   return `<div class="ad-s" data-i="${i}"><div class="ad-sh"><b>${esc2(s.code)}</b><span class="ad-tag ${(s.end||s.endKST)?'':'open'}">${(s.end||s.endKST)?'종료':'진행 중 또는 중단'}</span>
-  <div class="meta">${s.startKST} ~ ${s.endKST?s.endKST.slice(11):'(마지막 저장 '+(s.lastSaveKST||'').slice(11)+')'}, ${dur(s)}, 기록 ${s.events.length}개${s.endedBy?', 종료: '+(s.endedBy==='hold'?'10초 길게 누르기':esc2(s.endedBy)):''}</div></div>
+  <div class="meta">${s.startKST} ~ ${s.endKST?s.endKST.slice(11):'(마지막 저장 '+(s.lastSaveKST||'').slice(11)+')'}, ${dur(s)}, 기록 ${s.events.length}개${s.endedBy?', 종료: '+(s.endedBy==='hold'?'연구자 메뉴에서 저장':esc2(s.endedBy)):''}</div></div>
   <div class="ad-body"><div class="ad-sum">${Object.entries(cnt).map(([k,v])=>`<span>${esc2(k)} ${v}</span>`).join('')}</div>
   <div class="ad-btns" style="margin-bottom:8px"><button data-act="csv">이 세션 CSV</button><button data-act="json">이 세션 JSON</button>${adMode==='local'?'<button data-act="del">삭제</button>':''}</div>${adMode==='local'&&hasServer()?`<p class="ad-note" style="margin:0 0 8px">구글 시트 전송: ${Math.min(s.sentSeq||0,s.events.length)} / ${s.events.length}</p>`:''}
   <table class="ad-tbl"><thead><tr><th>시각(KST)</th><th class="el">경과</th><th>화면</th><th>종류</th><th>내용</th></tr></thead><tbody>
