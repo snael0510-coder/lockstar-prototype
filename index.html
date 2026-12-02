@@ -1749,7 +1749,7 @@ const toCSV=list=>'﻿'+['참가자 코드,세션 시작(KST),시각(KST),경과
 const kms=x=>x?Date.parse(String(x).replace(' ','T')+'+09:00'):0;
 const dur=s=>{const st=s.start||kms(s.startKST); const ms=(s.end||kms(s.endKST)||s.lastSave||kms(s.lastSaveKST)||st)-st; return Math.max(0,Math.floor(ms/60000))+'분 '+Math.max(0,Math.round(ms/1000)%60)+'초';};
 let adMode=null, adSrv=null, adErr='';
-const AK='lockstar_admin_key'; const getKey=()=>{try{return localStorage.getItem(AK)||'lockstar-admin';}catch(_){return 'lockstar-admin';}};
+const AK='lockstar_admin_key'; const getKey=()=>{try{return localStorage.getItem(AK)||'';}catch(_){return '';}};
 async function loadSrv(){adErr=''; const k=getKey(); if(!k){adErr='key';return;} try{const r=await fetch(SERVER_URL+'?key='+encodeURIComponent(k)); const j=await r.json(); if(j.ok) adSrv=j.sessions; else adErr=j.error==='key'?'key':(j.error||'server');}catch(e){adErr='network';}}
 function renderAdmin(){if(adMode===null) adMode=hasServer()?'server':'local'; const d=store.load(); if(S&&!ended){flush(true);}
  const list=adMode==='server'?(adSrv||[]).slice().sort((a,b)=>String(b.startKST).localeCompare(String(a.startKST))):Object.values(d.sessions).sort((a,b)=>b.start-a.start);
